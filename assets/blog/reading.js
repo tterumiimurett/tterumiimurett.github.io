@@ -180,7 +180,7 @@ async function loadVoice() {
   status.textContent=labels.loading;
   plays.forEach(button=>button.disabled=true);
   try {
-    const response=await fetch(`/assets/blog/anthropic-j-space/narration/manifest-${lang}-${voice.value}.json?v=${panel.dataset.version}`,{cache:'no-cache'});
+    const response=await fetch(`${panel.dataset.narrationRoot || '/assets/blog/anthropic-j-space/narration'}/manifest-${lang}-${panel.dataset.voice || voice.value}.json?v=${panel.dataset.version}`,{cache:'no-cache'});
     if(!response.ok)throw new Error('Manifest unavailable');
     const data=await response.json();
     if(version!==loadVersion)return;
@@ -198,7 +198,8 @@ function ensureLoaded(){ if(loading)return loading;if(manifest)return Promise.re
 function show() {panel.hidden=false;open.setAttribute('aria-expanded','true');document.body.classList.add('listener-visible');panel.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});updateDock();return ensureLoaded();}
 open.addEventListener('click',()=>{show();});
 plays.forEach(button=>button.addEventListener('click',async()=>{await ensureLoaded(); if(audio && !audio.paused)audio.pause();else start();}));
-voice.innerHTML=voiceIcon('female');
+if(panel.dataset.voice) voice.remove();
+else voice.innerHTML=voiceIcon('female');
 voice.addEventListener('click',()=>{
   voice.value=voice.value==='liufei'?'xiaohe':'liufei';
   const male=voice.value==='liufei';
