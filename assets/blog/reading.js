@@ -37,6 +37,13 @@ const open = document.querySelector('.listen-open');
 const blocks = [...document.querySelectorAll('[data-narratable]')];
 const targets = [];
 let manifest, chunkIndex=0, audio=null, active=null, animation=0, loadVersion=0, loading=null;
+const paragraphPauseMs=Number(document.body.dataset.paragraphPauseMs || 0);
+let continuationTimer=null;
+function cancelContinuation() {
+  clearTimeout(continuationTimer);
+  continuationTimer=null;
+}
+function isPlaying() { return continuationTimer!==null || (!!audio && !audio.paused); }
 let warmed=null, resumeOnReady=false;
 
 // Wrap only manuscript text, leaving KaTeX, links and the official exhibits intact.
@@ -97,7 +104,7 @@ function update() {
   seek.value=String(currentGlobal());
   seek.style.setProperty('--seek-progress',`${100*currentGlobal()/manifest.duration}%`);
   controls('.listener-clock').forEach(node=>node.textContent=`${clock(currentGlobal())} / ${clock(manifest.duration)}`);
-  showPlayState(!audio.paused);
+  showPlayState(isPlaying());
 }
 function showPlayState(playing) {
   for(const button of plays) {
@@ -119,6 +126,7 @@ async function start() {
   catch { status.textContent=labels.error; showPlayState(false); }
 }
 function setChunk(index,time=0) {
+  cancelContinuation();
   audio?.pause();
   cancelAnimationFrame(animation);
   chunkIndex=Math.min(manifest.chunks.length-1,Math.max(0,index));
@@ -134,7 +142,13 @@ function setChunk(index,time=0) {
   audio.addEventListener('error',()=>{if(audio===thisAudio)status.textContent=labels.error;});
   audio.addEventListener('ended',()=>{
     if(audio!==thisAudio) return;
-    if(chunkIndex+1<manifest.chunks.length) {setChunk(chunkIndex+1);start();}
+    if(chunkIndex+1<manifest.chunks.length) {
+      setChunk(chunkIndex+1);
+      if(paragraphPauseMs>0) {
+        continuationTimer=setTimeout(()=>{continuationTimer=null;start();},paragraphPauseMs);
+        showPlayState(true);
+      } else start();
+    }
     else { update();status.textContent=labels.finish;showPlayState(false); }
   });
   if(manifest.chunks[chunkIndex+1]) {warmed=new Audio(manifest.chunks[chunkIndex+1].audio);warmed.preload='auto';}
@@ -172,7 +186,8 @@ function bindTimings(data) {
 
 async function loadVoice() {
   const version=++loadVersion;
-  const wasPlaying=!!audio && !audio.paused;
+  const wasPlaying=isPlaying();
+  cancelContinuation();
   resumeOnReady=resumeOnReady || wasPlaying;
   const previous=active;
   audio?.pause();audio=null;
@@ -197,7 +212,7 @@ function requestVoice() {const pending=loadVoice();loading=pending;pending.final
 function ensureLoaded(){ if(loading)return loading;if(manifest)return Promise.resolve();return requestVoice(); }
 function show() {panel.hidden=false;open.setAttribute('aria-expanded','true');document.body.classList.add('listener-visible');panel.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});updateDock();return ensureLoaded();}
 open.addEventListener('click',()=>{show();});
-plays.forEach(button=>button.addEventListener('click',async()=>{await ensureLoaded(); if(audio && !audio.paused)audio.pause();else start();}));
+plays.forEach(button=>button.addEventListener('click',async()=>{await ensureLoaded(); if(isPlaying()){cancelContinuation();audio.pause();update();}else start();}));
 if(panel.dataset.voice) voice.remove();
 else voice.innerHTML=voiceIcon('female');
 voice.addEventListener('click',()=>{
@@ -219,7 +234,8 @@ function seekTo(global) {
   if(!manifest)return;
   global=Math.max(0,Math.min(manifest.duration-.03,global));
   const index=Math.max(0,manifest.chunks.findLastIndex(c=>c.offset<=global));
-  const playing=audio && !audio.paused;
+  const playing=isPlaying();
+  cancelContinuation();
   if(index!==chunkIndex)setChunk(index,global-manifest.chunks[index].offset);
   else {audio.currentTime=global-manifest.chunks[index].offset;update();}
   if(global===0)highlight(null);
@@ -237,7 +253,7 @@ dock.querySelector('.listener-collapse').addEventListener('click',event=>{
   positionDock();
 });
 controls('.listener-close').forEach(button=>button.addEventListener('click',()=>{
-  resumeOnReady=false;audio?.pause();panel.hidden=true;open.setAttribute('aria-expanded','false');document.body.classList.remove('listener-visible');updateDock();open.focus({preventScroll:true});
+  resumeOnReady=false;cancelContinuation();audio?.pause();panel.hidden=true;open.setAttribute('aria-expanded','false');document.body.classList.remove('listener-visible');updateDock();open.focus({preventScroll:true});
 }));
 document.addEventListener('click',async event=>{
   if(event.target.closest('a') || panel.hidden)return;
