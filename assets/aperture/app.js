@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const root = document.documentElement;
+  const zh = root.lang === 'zh-CN';
+  const viewLabel = title => zh ? `查看${title}` : `View ${title}`;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const narrow = matchMedia('(max-width: 700px)');
   const motionButton = document.querySelector('#motion-toggle');
@@ -24,10 +26,19 @@
     if (p.art === 'crisis') {image = '<svg viewBox="0 0 180 90" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="52" cy="45" r="37"/><circle cx="88" cy="45" r="37"/><circle cx="124" cy="45" r="37"/></g></svg>';title='Listening<br>between<br>the words.';eyebrow='SPEECH & REASONING';foot='Crisis assessment';}
     if (p.art === 'duplex') {image='<svg viewBox="0 0 300 70" aria-hidden="true"><g fill="currentColor"><rect x="0" y="9" width="150" height="12"/><rect x="176" y="9" width="93" height="12"/><rect x="103" y="42" width="90" height="12"/><rect x="226" y="42" width="74" height="12"/></g></svg>';title='Your turn.<br>My turn.<br>Our turn.';eyebrow='FULL-DUPLEX DIALOGUE';foot='Speech · timing · interaction';}
     if (p.art === 'vision') {image='<svg viewBox="0 0 300 80" aria-hidden="true"><g fill="none" stroke="currentColor"><path d="M70 5L150 68L230 5M100 5L150 68L200 5M130 5L150 68L170 5M70 68h160"/></g><circle cx="150" cy="68" r="3" fill="currentColor"/></svg>';title='A different<br>light.';eyebrow='VISION & OPTIMIZATION';foot='Multi-source illumination';}
+    if (zh) {
+      const labels = {
+        talk: ['Talk2Agent', '语音 · 意图 · 行动', '语音接口评测基准'],
+        crisis: ['倾听言外之意', '语音与推理', '心理危机评估'],
+        duplex: ['你说，我听', '全双工对话', '语音 · 时序 · 交互'],
+        vision: ['换一种光线', '视觉与优化', '多光源照明'],
+      };
+      [title, eyebrow, foot] = labels[p.art];
+    }
     return `<div class="card-art art-${p.art}"><span class="card-eyebrow">${eyebrow}</span>${image}<h4>${title}</h4><div class="card-foot"><span>${foot}</span><span>${p.date === '2026' ? '2026' : p.art === 'duplex' ? 'ByteDance' : '2023'}</span></div></div>`;
   }
   const cards = Array.from({length:12}, (_,i) => {
-    const button = document.createElement('button'); button.type='button';button.className='orbit-card';button.dataset.slot=i;button.innerHTML=art(work[mod(i)]);button.setAttribute('aria-label', `View ${work[mod(i)].title}`);orbit.append(button);return button;
+    const button = document.createElement('button'); button.type='button';button.className='orbit-card';button.dataset.slot=i;button.innerHTML=art(work[mod(i)]);button.setAttribute('aria-label', viewLabel(work[mod(i)].title));orbit.append(button);return button;
   });
   const state = {position:0,target:0,velocity:0};
   let frame=0,previous=0,current=-1,visible=true,drag=null,suppressUntil=0,returnFocus=null;
@@ -40,7 +51,7 @@
     document.querySelector('#project-title').textContent=p.title;
     document.querySelector('#project-summary').textContent=p.summary;
     document.querySelector('#work-count').textContent=String(current+1).padStart(2,'0');
-    projectButton.setAttribute('aria-label',`View ${p.title}`);
+    projectButton.setAttribute('aria-label',viewLabel(p.title));
   }
   function paint() {
     syncCopy();
@@ -61,7 +72,7 @@
   }
   function stop() {if(frame)cancelAnimationFrame(frame);frame=0;previous=0;}
   function settle() {stop();state.target=Math.round(state.target);state.position=state.target;state.velocity=0;paint();}
-  function announce() {status.textContent=`${current+1} of ${work.length}. ${work[current].title}.`;}
+  function announce() {status.textContent=zh ? `第 ${current+1} 项，共 ${work.length} 项。${work[current].title}。` : `${current+1} of ${work.length}. ${work[current].title}.`;}
   function tick(now) {
     frame=0;
     if (!motionAllowed()||!visible||document.hidden||dialog.open) {settle();return;}
@@ -80,7 +91,7 @@
     root.classList.toggle('motion-off',!motionAllowed());
     motionButton.disabled=reduced.matches;
     motionButton.setAttribute('aria-pressed',String(!motionAllowed()));
-    motionButton.setAttribute('aria-label',reduced.matches?'Motion off: system preference':motionAllowed()?'Pause motion':'Resume motion');
+    motionButton.setAttribute('aria-label',reduced.matches?(zh?'已按系统设置关闭动画':'Motion off: system preference'):motionAllowed()?(zh?'暂停动画':'Pause motion'):(zh?'恢复动画':'Resume motion'));
     motionButton.innerHTML=motionAllowed()?'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg>':'<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4l8 6-8 6Z"/></svg>';
     if(!motionAllowed()){endGesture();settle();}
     dispatchEvent(new Event('motionchange'));
@@ -126,7 +137,7 @@
   function openProject(){
     endGesture();state.target=Math.round(state.position);settle();returnFocus=document.activeElement;
     const p=work[current];
-    detail.innerHTML=`<p class="detail-meta">${meta(p)}</p><h2 id="detail-title" class="detail-title">${p.fullTitle}</h2><p class="detail-authors">${p.authors}</p><p class="detail-description">${p.description}</p><div class="detail-tags">${p.tags.map(tag=>`<span>${tag}</span>`).join('')}</div>${p.url?`<a class="text-link" href="${p.url}" target="_blank" rel="noopener noreferrer">Read the paper <span>arXiv</span></a>`:''}`;
+    detail.innerHTML=`<p class="detail-meta">${meta(p)}</p><h2 id="detail-title" class="detail-title">${p.fullTitle}</h2><p class="detail-authors">${p.authors}</p><p class="detail-description">${p.description}</p><div class="detail-tags">${p.tags.map(tag=>`<span>${tag}</span>`).join('')}</div>${p.url?`<a class="text-link" href="${p.url}" target="_blank" rel="noopener noreferrer">${zh ? "阅读论文" : "Read the paper"} <span>arXiv</span></a>`:''}`;
     dialog.showModal();
   }
   projectButton.addEventListener('click',openProject);
